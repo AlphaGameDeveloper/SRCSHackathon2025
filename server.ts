@@ -144,8 +144,16 @@ app.prepare().then(() => {
       // Save updated room
       saveRoom(room);
 
+      // Count how many players have answered this question (excluding Display)
+      const actualPlayers = room.users.filter((u: User) => u.name !== 'Display');
+      const answeredCount = actualPlayers.filter((u: User) => u.responses[questionId] !== undefined).length;
+      console.log(`📊 ${answeredCount}/${actualPlayers.length} players have answered question ${questionId}`);
+
       console.log(`📤 Sending playersUpdate to room ${roomCode}`);
       io.to(roomCode).emit('playersUpdate', room.users);
+      
+      // Send answer count update to display
+      io.to(roomCode).emit('answerSubmitted', { answeredCount, totalPlayers: actualPlayers.length });
     });
 
     socket.on('nextQuestion', ({ roomCode }: { roomCode: string }) => {

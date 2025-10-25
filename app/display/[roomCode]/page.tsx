@@ -81,6 +81,11 @@ export default function DisplayPage() {
       setAnsweredCount(0);
     });
 
+    socket.on('answerSubmitted', ({ answeredCount: count }: { answeredCount: number; totalPlayers: number }) => {
+      console.log('📥 Display: Received answerSubmitted event. Count:', count);
+      setAnsweredCount(count);
+    });
+
     socket.on('gameEnded', ({ players: finalUsers, interestMatches: matches }: { 
       players: User[]; 
       interestMatches: { user1: string; user2: string; commonInterests: string[] }[] 
