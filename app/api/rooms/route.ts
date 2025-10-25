@@ -46,15 +46,20 @@ const sampleQuestions: Question[] = [
   },
 ];
 
-export async function POST() {
+export async function POST(request: Request) {
+  const body = await request.json();
+  const mode = body.mode || 'trivia'; // 'trivia' or 'buddy'
+  
   const roomCode = Math.random().toString(36).substring(2, 8).toUpperCase();
-  console.log(`🆕 Creating new room with code: ${roomCode}`);
+  console.log(`🆕 Creating new room with code: ${roomCode}, mode: ${mode}`);
+  
   const room: Room = {
     id: uuidv4(),
     name: `Room ${roomCode}`,
     code: roomCode,
+    mode: mode as 'trivia' | 'buddy',
     users: [],
-    questions: sampleQuestions,
+    questions: mode === 'buddy' ? [] : sampleQuestions, // Empty questions for buddy mode (AI will generate)
     currentQuestionIndex: 0,
     isActive: false,
     displayConnected: false,
@@ -63,7 +68,7 @@ export async function POST() {
 
   // Save to JSON storage
   saveRoom(room);
-  console.log(`✅ Room stored with code: ${roomCode}`);
+  console.log(`✅ Room stored with code: ${roomCode}, mode: ${mode}`);
 
   return NextResponse.json({ room });
 }

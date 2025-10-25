@@ -9,14 +9,15 @@ export interface Question {
     id: string;
     text: string;
     options: string[];
-    correctAnswer: number;
-    interest: string;
+    correctAnswer?: number;
+    interest?: string;
 }
 
 export interface Room {
     id: string;
     name: string;
     code: string;
+    mode?: 'trivia' | 'buddy';
     users: User[];
     questions: Question[];
     currentQuestionIndex: number;

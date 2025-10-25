@@ -12,7 +12,28 @@ export default function Home() {
   const createRoom = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/rooms', { method: 'POST' });
+      const response = await fetch('/api/rooms', { 
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'trivia' })
+      });
+      const data = await response.json();
+      router.push(`/display/${data.room.code}`);
+    } catch (error) {
+      console.error('Error creating room:', error);
+      alert('Failed to create room');
+    }
+    setLoading(false);
+  };
+
+  const createBuddyRoom = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/rooms', { 
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'buddy' })
+      });
       const data = await response.json();
       router.push(`/display/${data.room.code}`);
     } catch (error) {
@@ -46,7 +67,15 @@ export default function Home() {
             disabled={loading}
             className="w-full bg-linear-to-r from-pink-500 to-purple-500 text-white py-4 px-6 rounded-xl font-semibold text-lg hover:from-pink-600 hover:to-purple-600 transition-all transform hover:scale-105 active:scale-95 shadow-lg disabled:opacity-50"
           >
-            {loading ? 'Creating...' : '🖥️ Host Game (Display)'}
+            {loading ? 'Creating...' : '🎮 Host Trivia Game (AI)'}
+          </button>
+
+          <button
+            onClick={createBuddyRoom}
+            disabled={loading}
+            className="w-full bg-linear-to-r from-purple-500 to-blue-500 text-white py-4 px-6 rounded-xl font-semibold text-lg hover:from-purple-600 hover:to-blue-600 transition-all transform hover:scale-105 active:scale-95 shadow-lg disabled:opacity-50"
+          >
+            {loading ? 'Creating...' : '💜 Find Buddy (AI Match)'}
           </button>
 
           <div className="relative">
@@ -94,7 +123,8 @@ export default function Home() {
         </div>
 
         <div className="text-center text-purple-200 text-sm">
-          <p>Answer questions and find people with similar interests!</p>
+          <p>AI creates personalized questions based on your interests!</p>
+          <p className="mt-1">Find compatible people or compete in trivia!</p>
         </div>
 
       </div>

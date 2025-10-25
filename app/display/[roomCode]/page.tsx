@@ -22,6 +22,9 @@ export default function DisplayPage() {
   const [interestMatches, setInterestMatches] = useState<{ user1: string; user2: string; commonInterests: string[] }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiMatching, setAiMatching] = useState(false);
+  const [matches, setMatches] = useState<Array<{ userId: string; userName: string; partnerId: string; partnerName: string; score: number; sharedInterests: string[] }>>([]);
 
   useEffect(() => {
     console.log('🔌 Display: Initializing Socket.IO connection...');
@@ -70,8 +73,14 @@ export default function DisplayPage() {
       setUsers(actualPlayers);
     });
 
+    socket.on('aiGenerating', () => {
+      console.log('📥 Display: Received aiGenerating event');
+      setAiGenerating(true);
+    });
+
     socket.on('gameStarted', () => {
       console.log('📥 Display: Received gameStarted event');
+      setAiGenerating(false);
       setGameStarted(true);
     });
 
@@ -84,6 +93,18 @@ export default function DisplayPage() {
     socket.on('answerSubmitted', ({ answeredCount: count }: { answeredCount: number; totalPlayers: number }) => {
       console.log('📥 Display: Received answerSubmitted event. Count:', count);
       setAnsweredCount(count);
+    });
+
+    socket.on('aiMatching', () => {
+      console.log('📥 Display: Received aiMatching event');
+      setAiMatching(true);
+    });
+
+    socket.on('matchesReady', ({ matches: matchResults }: { matches: Array<{ userId: string; userName: string; partnerId: string; partnerName: string; score: number; sharedInterests: string[] }> }) => {
+      console.log('📥 Display: Received matchesReady event:', matchResults);
+      setAiMatching(false);
+      setGameEnded(true);
+      setMatches(matchResults);
     });
 
     socket.on('gameEnded', ({ players: finalUsers, interestMatches: matches }: { 
@@ -152,7 +173,109 @@ export default function DisplayPage() {
     );
   }
 
+  if (aiMatching) {
+    return (
+      <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 flex items-center justify-center p-8">
+        <div className="max-w-4xl w-full text-center">
+          <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-16">
+            <div className="text-9xl mb-8 animate-pulse">🤖</div>
+            <h1 className="text-6xl font-bold text-white mb-6">AI is Matching...</h1>
+            <p className="text-purple-200 text-3xl mb-12">Finding the perfect pairs based on responses!</p>
+            <div className="flex justify-center gap-4">
+              <div className="w-6 h-6 bg-pink-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+              <div className="w-6 h-6 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+              <div className="w-6 h-6 bg-pink-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (aiGenerating) {
+    return (
+      <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 flex items-center justify-center p-8">
+        <div className="max-w-4xl w-full text-center">
+          <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-16">
+            <div className="text-9xl mb-8 animate-pulse">🤖</div>
+            <h1 className="text-6xl font-bold text-white mb-6">AI Creating Questions...</h1>
+            <p className="text-purple-200 text-3xl mb-12">
+              {room?.mode === 'buddy' 
+                ? "Personalizing questions based on everyone's interests!" 
+                : "Creating trivia questions tailored to your group!"}
+            </p>
+            <div className="flex justify-center gap-4">
+              <div className="w-6 h-6 bg-pink-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+              <div className="w-6 h-6 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+              <div className="w-6 h-6 bg-pink-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (gameEnded) {
+    // If we have matches (buddy mode), show matches
+    if (matches.length > 0) {
+      // Group matches into pairs (since each match is stored twice, once for each person)
+      const uniquePairs = new Map<string, { user1: string; user2: string; score: number; sharedInterests: string[] }>();
+      matches.forEach((match) => {
+        const pairKey = [match.userId, match.partnerId].sort().join('-');
+        if (!uniquePairs.has(pairKey)) {
+          uniquePairs.set(pairKey, {
+            user1: match.userName,
+            user2: match.partnerName,
+            score: match.score,
+            sharedInterests: match.sharedInterests,
+          });
+        }
+      });
+
+      return (
+        <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 p-8">
+          <div className="max-w-6xl mx-auto">
+            <h1 className="text-7xl font-bold text-white text-center mb-4">Perfect Matches! 🎉</h1>
+            <p className="text-purple-200 text-2xl text-center mb-12">AI has found your study buddy matches!</p>
+            
+            <div className="grid md:grid-cols-2 gap-6">
+              {Array.from(uniquePairs.values()).map((pair, index) => (
+                <div key={index} className="bg-white/10 backdrop-blur-lg rounded-2xl p-8">
+                  <div className="text-6xl text-center mb-6">💜</div>
+                  <div className="text-center mb-6">
+                    <div className="text-3xl font-bold text-white mb-2">
+                      {pair.user1}
+                    </div>
+                    <div className="text-2xl text-pink-300 mb-2">×</div>
+                    <div className="text-3xl font-bold text-white mb-4">
+                      {pair.user2}
+                    </div>
+                    <div className="text-2xl font-semibold text-purple-200">
+                      {pair.score.toFixed(0)}% Match
+                    </div>
+                  </div>
+                  <div className="bg-white/20 rounded-xl p-4">
+                    <p className="text-white font-semibold mb-3 text-center">Shared Interests</p>
+                    <div className="flex flex-wrap gap-2 justify-center">
+                      {pair.sharedInterests.map((interest, idx) => (
+                        <span
+                          key={idx}
+                          className="bg-pink-500/30 text-pink-100 px-3 py-1 rounded-full text-sm"
+                        >
+                          {interest}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Trivia mode - show leaderboard
     return (
       <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 p-8">
         <div className="max-w-6xl mx-auto">

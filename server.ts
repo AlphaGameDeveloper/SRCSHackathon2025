@@ -9,6 +9,7 @@ import next from 'next';
 import { Server } from 'socket.io';
 import { User } from './app/models/User';
 import { getRoom, saveRoom, readRooms } from './app/lib/storage';
+import { generateMatchingQuestions, generateTriviaQuestions, matchUsers, type Question, type MatchResult } from './app/lib/aiService';
 
 const dev = process.env.NODE_ENV !== 'production';
 const hostname = '0.0.0.0';
@@ -42,8 +43,8 @@ app.prepare().then(() => {
   io.on('connection', (socket) => {
     console.log('✅ Client connected:', socket.id);
 
-    socket.on('joinRoom', ({ roomCode, playerName, isDisplay }: { roomCode: string, playerName: string, isDisplay?: boolean }) => {
-      console.log(`📥 JOIN ROOM event received - Room: ${roomCode}, Player: ${playerName}, Display: ${isDisplay || false}`);
+    socket.on('joinRoom', ({ roomCode, playerName, isDisplay, interests }: { roomCode: string, playerName: string, isDisplay?: boolean, interests?: string[] }) => {
+      console.log(`📥 JOIN ROOM event received - Room: ${roomCode}, Player: ${playerName}, Display: ${isDisplay || false}, Interests: ${interests?.join(', ') || 'none'}`);
       
       const room = getRoom(roomCode);
       if (!room) {
@@ -66,7 +67,7 @@ app.prepare().then(() => {
         id: socket.id,
         name: playerName,
         score: 0,
-        interests: [],
+        interests: interests || [],
         responses: {},
         socketId: socket.id
       };
@@ -83,7 +84,7 @@ app.prepare().then(() => {
       
       socket.emit('roomJoined', { room });
       console.log(`📤 Sent roomJoined to ${playerName}`);
-    });    socket.on('startGame', ({ roomCode }: { roomCode: string }) => {
+    });    socket.on('startGame', async ({ roomCode }: { roomCode: string }) => {
       console.log(`📥 START GAME event received for room: ${roomCode}`);
       
       const room = getRoom(roomCode);
@@ -95,20 +96,52 @@ app.prepare().then(() => {
       room.isActive = true;
       room.currentQuestionIndex = 0;
       
-      // Save updated room
-      saveRoom(room);
+      console.log(`🤖 Generating AI questions for room ${roomCode} (mode: ${room.mode || 'trivia'})`);
       
-      console.log(`✅ Game started in room ${roomCode}`);
-      console.log(`📤 Sending gameStarted event to room ${roomCode}`);
+      // Notify everyone that AI is generating questions
+      io.to(roomCode).emit('aiGenerating', { message: 'AI is creating questions...' });
       
-      io.to(roomCode).emit('gameStarted');
-      
-      console.log(`📤 Sending nextQuestion event to room ${roomCode}`);
-      io.to(roomCode).emit('nextQuestion', {
-        question: room.questions[0],
-        questionNumber: 1,
-        totalQuestions: room.questions.length
-      });
+      try {
+        // Generate questions based on user interests
+        const userResponses = room.users
+          .filter((u: User) => u.name !== 'Display')
+          .map((u: User) => ({
+            userId: u.id,
+            userName: u.name,
+            interests: u.interests.join(', ') || 'general topics',
+          }));
+        
+        let questions;
+        
+        if (room.mode === 'buddy') {
+          // Buddy mode - matching questions
+          questions = await generateMatchingQuestions(userResponses);
+        } else {
+          // Trivia mode - trivia questions with correct answers
+          questions = await generateTriviaQuestions(userResponses);
+        }
+        
+        room.questions = questions;
+        
+        console.log(`✅ Generated ${questions.length} questions for room ${roomCode}`);
+        
+        // Save updated room
+        saveRoom(room);
+        
+        console.log(`📤 Sending gameStarted event to room ${roomCode}`);
+        io.to(roomCode).emit('gameStarted');
+        
+        console.log(`📤 Sending nextQuestion event to room ${roomCode}`);
+        io.to(roomCode).emit('nextQuestion', {
+          question: room.questions[0],
+          questionNumber: 1,
+          totalQuestions: room.questions.length
+        });
+      } catch (error) {
+        console.error('❌ Error generating questions:', error);
+        io.to(roomCode).emit('error', 'Failed to generate questions. Please try again.');
+        return;
+      }
     });
 
     socket.on('submitAnswer', ({ roomCode, questionId, answerIndex }: { roomCode: string, questionId: string, answerIndex: number }) => {
@@ -156,7 +189,7 @@ app.prepare().then(() => {
       io.to(roomCode).emit('answerSubmitted', { answeredCount, totalPlayers: actualPlayers.length });
     });
 
-    socket.on('nextQuestion', ({ roomCode }: { roomCode: string }) => {
+    socket.on('nextQuestion', async ({ roomCode }: { roomCode: string }) => {
       console.log(`📥 NEXT QUESTION event received for room: ${roomCode}`);
       
       const room = getRoom(roomCode);
@@ -188,11 +221,41 @@ app.prepare().then(() => {
         // Filter out Display from final players list
         const actualPlayers = room.users.filter((u: User) => u.name !== 'Display');
         
-        console.log(`📤 Sending gameEnded event to room ${roomCode}`);
-        io.to(roomCode).emit('gameEnded', { 
-          players: actualPlayers.sort((a: User, b: User) => b.score - a.score),
-          interestMatches: calculateInterestMatches(actualPlayers)
-        });
+        // Check if this is buddy matching mode
+        if (room.mode === 'buddy') {
+          console.log(`🤖 AI is matching users in room ${roomCode}`);
+          
+          // Notify everyone that AI is matching
+          io.to(roomCode).emit('aiMatching', { message: 'AI is finding your perfect match...' });
+          
+          try {
+            // Prepare user responses for matching
+            const userResponses = actualPlayers.map((u: User) => ({
+              userId: u.id,
+              userName: u.name,
+              answers: u.responses,
+              interests: u.interests.join(', ') || 'general interests',
+            }));
+            
+            const matches = await matchUsers(userResponses);
+            
+            console.log(`✅ AI matched ${matches.length} users in room ${roomCode}`);
+            
+            // Send matches to everyone
+            console.log(`📤 Sending matchesReady event to room ${roomCode}`);
+            io.to(roomCode).emit('matchesReady', { matches });
+          } catch (error) {
+            console.error('❌ Error matching users:', error);
+            io.to(roomCode).emit('error', 'Failed to match users. Please try again.');
+          }
+        } else {
+          // Regular trivia mode
+          console.log(`📤 Sending gameEnded event to room ${roomCode}`);
+          io.to(roomCode).emit('gameEnded', { 
+            players: actualPlayers.sort((a: User, b: User) => b.score - a.score),
+            interestMatches: calculateInterestMatches(actualPlayers)
+          });
+        }
       }
     });
 
