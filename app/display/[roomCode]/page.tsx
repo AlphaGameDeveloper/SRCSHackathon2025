@@ -57,13 +57,17 @@ export default function DisplayPage() {
     socket.on('roomJoined', ({ room: joinedRoom }: { room: Room }) => {
       console.log('📥 Display: Received roomJoined event:', joinedRoom);
       setRoom(joinedRoom);
-      setUsers(joinedRoom.users);
+      // Filter out Display from users list
+      const actualPlayers = joinedRoom.users.filter(user => user.name !== 'Display');
+      setUsers(actualPlayers);
       setError(null);
     });
 
     socket.on('playersUpdate', (players: User[]) => {
       console.log('📥 Display: Received playersUpdate event. Player count:', players.length);
-      setUsers(players);
+      // Filter out Display from users list
+      const actualPlayers = players.filter(user => user.name !== 'Display');
+      setUsers(actualPlayers);
     });
 
     socket.on('gameStarted', () => {
@@ -77,11 +81,16 @@ export default function DisplayPage() {
       setAnsweredCount(0);
     });
 
-    socket.on('gameEnded', ({ players: finalUsers, interestMatches: matches }: { players: User[]; interestMatches: any[] }) => {
+    socket.on('gameEnded', ({ players: finalUsers, interestMatches: matches }: { 
+      players: User[]; 
+      interestMatches: { user1: string; user2: string; commonInterests: string[] }[] 
+    }) => {
       console.log('📥 Display: Received gameEnded event');
       console.log('Final users:', finalUsers);
       console.log('Interest matches:', matches);
-      setUsers(finalUsers);
+      // Filter out Display from users list
+      const actualPlayers = finalUsers.filter(user => user.name !== 'Display');
+      setUsers(actualPlayers);
       setGameEnded(true);
       setInterestMatches(matches);
     });

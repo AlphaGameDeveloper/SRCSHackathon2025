@@ -7,7 +7,6 @@ import { createServer } from 'http';
 import { parse } from 'url';
 import next from 'next';
 import { Server } from 'socket.io';
-import { Room } from './app/models/Room';
 import { User } from './app/models/User';
 import { getRoom, saveRoom, readRooms } from './app/lib/storage';
 
@@ -56,7 +55,7 @@ app.prepare().then(() => {
       socket.join(roomCode);
 
       // If it's the display, don't add as a player
-      if (isDisplay) {
+      if (isDisplay || playerName === 'Display') {
         console.log(`🖥️  Display connected to room ${roomCode}`);
         socket.emit('roomJoined', { room });
         return;
@@ -178,10 +177,13 @@ app.prepare().then(() => {
         // Save updated room
         saveRoom(room);
         
+        // Filter out Display from final players list
+        const actualPlayers = room.users.filter((u: User) => u.name !== 'Display');
+        
         console.log(`📤 Sending gameEnded event to room ${roomCode}`);
         io.to(roomCode).emit('gameEnded', { 
-          players: room.users.sort((a: User, b: User) => b.score - a.score),
-          interestMatches: calculateInterestMatches(room.users)
+          players: actualPlayers.sort((a: User, b: User) => b.score - a.score),
+          interestMatches: calculateInterestMatches(actualPlayers)
         });
       }
     });
@@ -209,16 +211,19 @@ app.prepare().then(() => {
   function calculateInterestMatches(users: User[]): { user1: string; user2: string; commonInterests: string[] }[] {
     const matches: { user1: string; user2: string; commonInterests: string[] }[] = [];
     
-    for (let i = 0; i < users.length; i++) {
-      for (let j = i + 1; j < users.length; j++) {
-        const commonInterests = users[i].interests.filter(interest => 
-          users[j].interests.includes(interest)
+    // Filter out any Display entries just in case
+    const actualPlayers = users.filter(u => u.name !== 'Display');
+    
+    for (let i = 0; i < actualPlayers.length; i++) {
+      for (let j = i + 1; j < actualPlayers.length; j++) {
+        const commonInterests = actualPlayers[i].interests.filter(interest => 
+          actualPlayers[j].interests.includes(interest)
         );
         
         if (commonInterests.length >= 2) {
           matches.push({
-            user1: users[i].name,
-            user2: users[j].name,
+            user1: actualPlayers[i].name,
+            user2: actualPlayers[j].name,
             commonInterests,
           });
         }
