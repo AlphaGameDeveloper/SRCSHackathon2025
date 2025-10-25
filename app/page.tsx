@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 
 export default function Home() {
   const [roomCode, setRoomCode] = useState('');
-  const [playerName, setPlayerName] = useState('');
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
@@ -23,15 +22,15 @@ export default function Home() {
   };
 
   const joinRoom = () => {
-    if (roomCode && playerName) {
-      router.push(`/player/${roomCode}?name=${encodeURIComponent(playerName)}`);
+    if (roomCode.trim()) {
+      router.push(`/player/${roomCode}/requestName`);
     } else {
-      alert('Please enter both room code and your name');
+      alert('Please enter a room code');
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-900 via-purple-700 to-pink-600 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 flex items-center justify-center p-4">
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
           <h1 className="text-5xl font-bold text-white mb-2 drop-shadow-lg">
@@ -44,7 +43,7 @@ export default function Home() {
           <button
             onClick={createRoom}
             disabled={loading}
-            className="w-full bg-gradient-to-r from-pink-500 to-purple-500 text-white py-4 px-6 rounded-xl font-semibold text-lg hover:from-pink-600 hover:to-purple-600 transition-all transform hover:scale-105 active:scale-95 shadow-lg disabled:opacity-50"
+            className="w-full bg-linear-to-r from-pink-500 to-purple-500 text-white py-4 px-6 rounded-xl font-semibold text-lg hover:from-pink-600 hover:to-purple-600 transition-all transform hover:scale-105 active:scale-95 shadow-lg disabled:opacity-50"
           >
             {loading ? 'Creating...' : '🖥️ Host Game (Display)'}
           </button>
@@ -67,16 +66,10 @@ export default function Home() {
               className="w-full px-4 py-3 bg-white/20 border border-white/30 rounded-xl text-white placeholder-purple-200 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent"
               maxLength={6}
             />
-            <input
-              type="text"
-              placeholder="Your name"
-              value={playerName}
-              onChange={(e) => setPlayerName(e.target.value)}
-              className="w-full px-4 py-3 bg-white/20 border border-white/30 rounded-xl text-white placeholder-purple-200 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent"
-            />
             <button
               onClick={joinRoom}
-              className="w-full bg-white/20 hover:bg-white/30 text-white py-3 px-6 rounded-xl font-semibold transition-all border border-white/30"
+              disabled={!roomCode.trim()}
+              className="w-full bg-white/20 hover:bg-white/30 text-white py-3 px-6 rounded-xl font-semibold transition-all border border-white/30 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               📱 Join Game
             </button>

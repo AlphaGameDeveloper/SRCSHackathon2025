@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { io, Socket } from 'socket.io-client';
+import { QRCodeSVG } from 'qrcode.react';
 import { Room } from '@/app/models/Room';
 import { User } from '@/app/models/User';
 import { Question } from '@/app/models/Room';
@@ -34,7 +35,7 @@ export default function DisplayPage() {
       console.log('✅ Display: Socket connected! Socket ID:', socket.id);
       console.log('📤 Display: Emitting joinRoom event as display');
       setIsConnected(true);
-      socket.emit('joinRoom', { roomCode, playerName: 'Display' });
+      socket.emit('joinRoom', { roomCode, playerName: 'Display', isDisplay: true });
     });
 
     socket.on('connect_error', (error) => {
@@ -189,28 +190,54 @@ export default function DisplayPage() {
   }
 
   if (!gameStarted) {
+    // Get the current URL for the QR code
+    const joinUrl = typeof window !== 'undefined' 
+      ? `${window.location.protocol}//${window.location.host}/player/${roomCode}/requestName`
+      : '';
+
     return (
       <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 flex flex-col items-center justify-center p-8">
-        <div className="text-center mb-12">
+        <div className="text-center mb-8">
           <h1 className="text-7xl font-bold text-white mb-4">VibeLink</h1>
           <div className="text-5xl font-mono font-bold text-pink-300 bg-white/20 backdrop-blur-lg rounded-2xl px-12 py-6 inline-block">
             {roomCode}
           </div>
         </div>
 
-        <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-8 mb-8 max-w-2xl w-full">
-          <h2 className="text-3xl font-bold text-white mb-6 text-center">Players ({users.length})</h2>
-          <div className="grid grid-cols-2 gap-4">
-            {users.map(user => (
-              <div key={user.id} className="bg-white/20 rounded-xl p-4 text-white font-semibold text-lg text-center">
-                {user.name}
-              </div>
-            ))}
-            {users.length === 0 && (
-              <div className="col-span-2 text-purple-200 text-center py-8">
-                Waiting for players to join...
-              </div>
-            )}
+        <div className="flex gap-8 mb-8 max-w-6xl w-full">
+          {/* QR Code Section */}
+          <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-8 shrink-0">
+            <h2 className="text-2xl font-bold text-white mb-4 text-center">Scan to Join</h2>
+            <div className="bg-white p-4 rounded-xl">
+              {joinUrl && (
+                <QRCodeSVG 
+                  value={joinUrl}
+                  size={200}
+                  level="H"
+                />
+              )}
+            </div>
+            <p className="text-purple-200 text-center mt-4 text-sm">
+              Or visit:<br />
+              <span className="font-mono text-pink-300">{typeof window !== 'undefined' ? window.location.host : ''}</span>
+            </p>
+          </div>
+
+          {/* Players Section */}
+          <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-8 flex-1">
+            <h2 className="text-3xl font-bold text-white mb-6 text-center">Players ({users.length})</h2>
+            <div className="grid grid-cols-2 gap-4 max-h-96 overflow-y-auto">
+              {users.map(user => (
+                <div key={user.id} className="bg-white/20 rounded-xl p-4 text-white font-semibold text-lg text-center">
+                  {user.name}
+                </div>
+              ))}
+              {users.length === 0 && (
+                <div className="col-span-2 text-purple-200 text-center py-8">
+                  Waiting for players to join...
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -222,8 +249,8 @@ export default function DisplayPage() {
           Start Game
         </button>
 
-        <div className="mt-8 text-purple-200 text-center">
-          <p className="text-xl">Players: Join at the URL and enter code <span className="font-bold text-pink-300">{roomCode}</span></p>
+        <div className="mt-6 text-purple-200 text-center">
+          <p className="text-lg">Scan the QR code or enter room code: <span className="font-bold text-pink-300 text-2xl">{roomCode}</span></p>
         </div>
       </div>
     );

@@ -12,7 +12,7 @@ import { User } from './app/models/User';
 import { getRoom, saveRoom, readRooms } from './app/lib/storage';
 
 const dev = process.env.NODE_ENV !== 'production';
-const hostname = 'localhost';
+const hostname = '0.0.0.0';
 const port = 3000;
 
 const app = next({ dev, hostname, port });
@@ -43,8 +43,8 @@ app.prepare().then(() => {
   io.on('connection', (socket) => {
     console.log('✅ Client connected:', socket.id);
 
-    socket.on('joinRoom', ({ roomCode, playerName }: { roomCode: string, playerName: string }) => {
-      console.log(`📥 JOIN ROOM event received - Room: ${roomCode}, Player: ${playerName}`);
+    socket.on('joinRoom', ({ roomCode, playerName, isDisplay }: { roomCode: string, playerName: string, isDisplay?: boolean }) => {
+      console.log(`📥 JOIN ROOM event received - Room: ${roomCode}, Player: ${playerName}, Display: ${isDisplay || false}`);
       
       const room = getRoom(roomCode);
       if (!room) {
@@ -53,6 +53,16 @@ app.prepare().then(() => {
         return;
       }
 
+      socket.join(roomCode);
+
+      // If it's the display, don't add as a player
+      if (isDisplay) {
+        console.log(`🖥️  Display connected to room ${roomCode}`);
+        socket.emit('roomJoined', { room });
+        return;
+      }
+
+      // Add as a player
       const player: User = {
         id: socket.id,
         name: playerName,
@@ -63,7 +73,6 @@ app.prepare().then(() => {
       };
 
       room.users.push(player);
-      socket.join(roomCode);
       
       // Save updated room
       saveRoom(room);
