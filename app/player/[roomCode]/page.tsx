@@ -252,7 +252,7 @@ export default function PlayerPage() {
     
     // Check if this was buddy mode but we didn't get a match
     // (This happens if there's an odd number of players or matching failed)
-    if (aiMatching !== undefined && finalUsers.length === 0) {
+    if (myMatch === null && finalUsers.length === 0) {
       return (
         <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 flex items-center justify-center p-4">
           <div className="max-w-md w-full">
@@ -260,8 +260,13 @@ export default function PlayerPage() {
               <h1 className="text-5xl font-bold text-white mb-4">Matching Complete!</h1>
               <div className="text-7xl mb-6">💜</div>
               <div className="text-purple-200 text-xl mb-4">
-                Check the display to see all the matches!
+                {playerInterests ? 
+                  'Check the display to see all the matches!' :
+                  'Unfortunately, we couldn\'t find a match for you this time.'}
               </div>
+              <p className="text-purple-300 text-sm">
+                {playerInterests && 'Your interests: ' + playerInterests}
+              </p>
             </div>
           </div>
         </div>

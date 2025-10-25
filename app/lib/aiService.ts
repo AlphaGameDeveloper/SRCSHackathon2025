@@ -111,7 +111,7 @@ export async function generateMatchingQuestions(
     .map((u) => `${u.userName}: ${u.interests}`)
     .join('\n');
 
-  const prompt = `You are creating personalized matching questions for a study buddy/friend matching system. Based on the following users and their interests, generate 7-15 multiple choice questions that will help match compatible people together.
+  const prompt = `You are creating personalized matching questions for a friend matching system. Based on the following users and their interests, generate 7-15 multiple choice questions that will help match compatible people together.
 
 Users and their interests:
 ${interestsContext}
@@ -134,7 +134,7 @@ Return ONLY a JSON array of questions in this exact format:
 
   try {
     const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
+      model: 'anthropic/claude-3.5-sonnet',
       messages: [
         {
           role: 'system',

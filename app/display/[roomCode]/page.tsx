@@ -293,49 +293,30 @@ export default function DisplayPage() {
       );
     }
 
-    // Trivia mode - show leaderboard
+    // Trivia mode - show leaderboard only (no interest matching section)
     return (
       <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 p-8">
-        <div className="max-w-6xl mx-auto">
-          <h1 className="text-6xl font-bold text-white text-center mb-12">Game Over!</h1>
+        <div className="max-w-4xl mx-auto">
+          <h1 className="text-6xl font-bold text-white text-center mb-4">Game Over! 🎮</h1>
+          <p className="text-purple-200 text-2xl text-center mb-12">Final Scores</p>
           
-          <div className="grid md:grid-cols-2 gap-8">
-            <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-8">
-              <h2 className="text-3xl font-bold text-white mb-6">🏆 Leaderboard</h2>
-              <div className="space-y-4">
-                {users.map((user, index) => (
-                  <div key={user.id} className="bg-white/20 rounded-xl p-4 flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className={`text-3xl font-bold ${index === 0 ? 'text-yellow-300' : index === 1 ? 'text-gray-300' : index === 2 ? 'text-orange-300' : 'text-white'}`}>
-                        #{index + 1}
+          <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-12">
+            <h2 className="text-4xl font-bold text-white mb-8 text-center">🏆 Leaderboard</h2>
+            <div className="space-y-4">
+              {users.length > 0 ? (
+                users.map((user, index) => (
+                  <div key={user.id} className="bg-white/20 rounded-xl p-6 flex items-center justify-between">
+                    <div className="flex items-center gap-6">
+                      <div className={`text-4xl font-bold ${index === 0 ? 'text-yellow-300' : index === 1 ? 'text-gray-300' : index === 2 ? 'text-orange-300' : 'text-white'}`}>
+                        {index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`}
                       </div>
-                      <div className="text-white font-semibold text-xl">{user.name}</div>
+                      <div className="text-white font-semibold text-2xl">{user.name}</div>
                     </div>
-                    <div className="text-pink-300 font-bold text-2xl">{user.score}</div>
+                    <div className="text-pink-300 font-bold text-3xl">{user.score} pts</div>
                   </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-8">
-              <h2 className="text-3xl font-bold text-white mb-6">💫 Interest Matches</h2>
-              {interestMatches.length > 0 ? (
-                <div className="space-y-4">
-                  {interestMatches.map((match, index) => (
-                    <div key={index} className="bg-white/20 rounded-xl p-4">
-                      <div className="text-white font-semibold mb-2">
-                        {match.user1} 💜 {match.user2}
-                      </div>
-                      <div className="text-purple-200 text-sm">
-                        {match.commonInterests.length} shared interest{match.commonInterests.length > 1 ? 's' : ''}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                ))
               ) : (
-                <div className="text-purple-200 text-center py-8">
-                  No strong matches found yet. Play more rounds!
-                </div>
+                <div className="text-purple-200 text-center py-8">No players found</div>
               )}
             </div>
           </div>

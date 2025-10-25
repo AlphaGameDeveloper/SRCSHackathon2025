@@ -124,6 +124,7 @@ app.prepare().then(() => {
         room.questions = questions;
         
         console.log(`✅ Generated ${questions.length} questions for room ${roomCode}`);
+        console.log(`📋 First question preview:`, JSON.stringify(questions[0], null, 2));
         
         // Save updated room
         saveRoom(room);
@@ -167,11 +168,18 @@ app.prepare().then(() => {
 
       player.responses[questionId] = answerIndex;
       
-      if (answerIndex === question.correctAnswer) {
-        player.score += 100;
-        console.log(`✅ Correct answer! Player ${player.name} score: ${player.score}`);
+      // Only score in trivia mode
+      if (room.mode === 'trivia' && question.correctAnswer !== undefined) {
+        console.log(`📝 Trivia Question - ID: ${questionId}, Correct Answer: ${question.correctAnswer}, Player Answer: ${answerIndex}`);
+        
+        if (answerIndex === question.correctAnswer) {
+          player.score += 100;
+          console.log(`✅ Correct answer! Player ${player.name} score: ${player.score}`);
+        } else {
+          console.log(`❌ Wrong answer. Player ${player.name} score: ${player.score}`);
+        }
       } else {
-        console.log(`❌ Wrong answer. Player ${player.name} score: ${player.score}`);
+        console.log(`💜 Buddy mode - Recording answer for matching (no scoring)`);
       }
 
       // Save updated room
