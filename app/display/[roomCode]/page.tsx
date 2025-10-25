@@ -25,6 +25,9 @@ export default function DisplayPage() {
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiMatching, setAiMatching] = useState(false);
   const [matches, setMatches] = useState<Array<{ userId: string; userName: string; partnerId: string; partnerName: string; score: number; sharedInterests: string[] }>>([]);
+  const [showEveryoneAnswered, setShowEveryoneAnswered] = useState(false);
+  const [questionNumber, setQuestionNumber] = useState(1);
+  const [totalQuestions, setTotalQuestions] = useState(0);
 
   useEffect(() => {
     console.log('🔌 Display: Initializing Socket.IO connection...');
@@ -84,15 +87,30 @@ export default function DisplayPage() {
       setGameStarted(true);
     });
 
-    socket.on('nextQuestion', ({ question }: { question: Question }) => {
+    socket.on('nextQuestion', ({ question, questionNumber: qNum, totalQuestions: total }: { question: Question; questionNumber: number; totalQuestions: number }) => {
       console.log('📥 Display: Received nextQuestion event:', question);
       setCurrentQuestion(question);
       setAnsweredCount(0);
+      setQuestionNumber(qNum);
+      setTotalQuestions(total);
+      setShowEveryoneAnswered(false);
     });
 
-    socket.on('answerSubmitted', ({ answeredCount: count }: { answeredCount: number; totalPlayers: number }) => {
-      console.log('📥 Display: Received answerSubmitted event. Count:', count);
+    socket.on('answerSubmitted', ({ answeredCount: count, totalPlayers }: { answeredCount: number; totalPlayers: number }) => {
+      console.log('📥 Display: Received answerSubmitted event. Count:', count, 'Total:', totalPlayers);
       setAnsweredCount(count);
+      
+      // If everyone has answered, show the "Everyone answered" screen
+      if (count === totalPlayers && totalPlayers > 0) {
+        console.log('✅ Everyone has answered! Showing completion screen...');
+        setShowEveryoneAnswered(true);
+        
+        // Auto-advance after 1 second
+        setTimeout(() => {
+          console.log('⏭️ Auto-advancing to next question...');
+          socket.emit('nextQuestion', { roomCode });
+        }, 1000);
+      }
     });
 
     socket.on('aiMatching', () => {
@@ -396,36 +414,50 @@ export default function DisplayPage() {
   return (
     <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 p-8">
       <div className="max-w-6xl mx-auto">
-        <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-12 mb-8">
-          <div className="text-white text-xl mb-6 text-center">
-            Question {(room.currentQuestionIndex || 0) + 1} of {room.questions.length}
+        {showEveryoneAnswered ? (
+          // Everyone answered screen
+          <div className="flex items-center justify-center min-h-[80vh]">
+            <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-16 text-center">
+              <div className="text-9xl mb-6">✅</div>
+              <h1 className="text-6xl font-bold text-white mb-4">Everyone Answered!</h1>
+              <p className="text-purple-200 text-2xl">Moving to next question...</p>
+            </div>
           </div>
-          <h2 className="text-5xl font-bold text-white text-center mb-12">
-            {currentQuestion?.text}
-          </h2>
-          <div className="grid grid-cols-2 gap-6">
-            {currentQuestion?.options.map((option, index) => (
-              <div
-                key={index}
-                className="bg-white/20 rounded-2xl p-8 text-white font-bold text-2xl text-center border-4 border-white/30"
-              >
-                {option}
+        ) : (
+          // Normal question display
+          <>
+            <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-12 mb-8">
+              <div className="text-white text-xl mb-6 text-center">
+                Question {questionNumber} of {totalQuestions}
               </div>
-            ))}
-          </div>
-        </div>
+              <h2 className="text-5xl font-bold text-white text-center mb-12">
+                {currentQuestion?.text}
+              </h2>
+              <div className="grid grid-cols-2 gap-6">
+                {currentQuestion?.options.map((option, index) => (
+                  <div
+                    key={index}
+                    className="bg-white/20 rounded-2xl p-8 text-white font-bold text-2xl text-center border-4 border-white/30"
+                  >
+                    {option}
+                  </div>
+                ))}
+              </div>
+            </div>
 
-        <div className="flex justify-between items-center">
-          <div className="bg-white/20 backdrop-blur-lg rounded-xl px-6 py-4 text-white font-semibold text-xl">
-            {answeredCount} / {users.length} answered
-          </div>
-          <button
-            onClick={nextQuestion}
-            className="bg-linear-to-r from-pink-500 to-purple-500 text-white py-4 px-8 rounded-xl font-bold text-xl hover:from-pink-600 hover:to-purple-600 transition-all transform hover:scale-105 shadow-lg"
-          >
-            Next Question →
-          </button>
-        </div>
+            <div className="flex justify-between items-center">
+              <div className="bg-white/20 backdrop-blur-lg rounded-xl px-6 py-4 text-white font-semibold text-xl">
+                {answeredCount} / {users.length} answered
+              </div>
+              <button
+                onClick={nextQuestion}
+                className="bg-linear-to-r from-pink-500 to-purple-500 text-white py-4 px-8 rounded-xl font-bold text-xl hover:from-pink-600 hover:to-purple-600 transition-all transform hover:scale-105 shadow-lg"
+              >
+                Next Question →
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

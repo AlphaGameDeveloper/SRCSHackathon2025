@@ -5,46 +5,8 @@
 
 import { NextResponse } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
-import { Room, Question } from '@/app/models/Room';
+import { Room } from '@/app/models/Room';
 import { saveRoom, getAllRooms } from '@/app/lib/storage';
-
-const sampleQuestions: Question[] = [
-  {
-    id: '1',
-    text: 'What type of activities do you enjoy most?',
-    options: ['Outdoor Adventures', 'Creative Arts', 'Gaming', 'Reading & Learning'],
-    correctAnswer: -1,
-    interest: 'activities',
-  },
-  {
-    id: '2',
-    text: 'Pick your ideal weekend:',
-    options: ['Concert or Festival', 'Hiking or Sports', 'Movie Marathon', 'Cooking or Baking'],
-    correctAnswer: -1,
-    interest: 'weekend',
-  },
-  {
-    id: '3',
-    text: 'What kind of music gets you moving?',
-    options: ['Pop & Dance', 'Rock & Alternative', 'Hip-Hop & R&B', 'Electronic & EDM'],
-    correctAnswer: -1,
-    interest: 'music',
-  },
-  {
-    id: '4',
-    text: 'Your favorite way to socialize?',
-    options: ['Large Parties', 'Small Gatherings', 'Online Gaming', 'Coffee Chats'],
-    correctAnswer: -1,
-    interest: 'social',
-  },
-  {
-    id: '5',
-    text: 'What sparks your curiosity?',
-    options: ['Science & Tech', 'Art & Design', 'History & Culture', 'Nature & Animals'],
-    correctAnswer: -1,
-    interest: 'curiosity',
-  },
-];
 
 export async function POST(request: Request) {
   const body = await request.json();
@@ -59,7 +21,7 @@ export async function POST(request: Request) {
     code: roomCode,
     mode: mode as 'trivia' | 'buddy',
     users: [],
-    questions: mode === 'buddy' ? [] : sampleQuestions, // Empty questions for buddy mode (AI will generate)
+    questions: [], // Empty questions for both modes - AI will generate them
     currentQuestionIndex: 0,
     isActive: false,
     displayConnected: false,
