@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { metadata } from './layout';
 
 export default function Home() {
   const [roomCode, setRoomCode] = useState('');
@@ -34,7 +35,7 @@ export default function Home() {
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
           <h1 className="text-5xl font-bold text-white mb-2 drop-shadow-lg">
-            VibeLink
+            StudyOrBuddy
           </h1>
           <p className="text-purple-200 text-lg">Connect through shared interests</p>
         </div>
@@ -74,11 +75,28 @@ export default function Home() {
               📱 Join Game
             </button>
           </div>
+
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-white/20"></div>
+            </div>
+            <div className="relative flex justify-center text-sm">
+              <span className="px-4 bg-purple-900/50 text-purple-200 rounded-full">or try</span>
+            </div>
+          </div>
+
+          <button
+            onClick={() => router.push('/study')}
+            className="w-full bg-white/10 hover:bg-white/20 text-white py-3 px-6 rounded-xl font-semibold transition-all border border-white/20"
+          >
+            📚 Study Mode - Find a Tutor
+          </button>
         </div>
 
         <div className="text-center text-purple-200 text-sm">
           <p>Answer questions and find people with similar interests!</p>
         </div>
+
       </div>
     </div>
   );

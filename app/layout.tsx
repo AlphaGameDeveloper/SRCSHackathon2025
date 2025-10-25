@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "StudyYourBuddy",
+  title: "StudyOrBuddy",
   description: "Connect with potential friends in the same room!",
 };
 
