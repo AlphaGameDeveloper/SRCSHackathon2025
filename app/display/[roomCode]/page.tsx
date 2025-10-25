@@ -1,0 +1,268 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
+import { io, Socket } from 'socket.io-client';
+import { Room } from '@/app/models/Room';
+import { User } from '@/app/models/User';
+import { Question } from '@/app/models/Room';
+
+let socket: Socket;
+
+export default function DisplayPage() {
+  const params = useParams();
+  const roomCode = params.roomCode as string;
+  const [room, setRoom] = useState<Room | null>(null);
+  const [currentQuestion, setCurrentQuestion] = useState<Question | null>(null);
+  const [gameStarted, setGameStarted] = useState(false);
+  const [gameEnded, setGameEnded] = useState(false);
+  const [users, setUsers] = useState<User[]>([]);
+  const [answeredCount, setAnsweredCount] = useState(0);
+  const [interestMatches, setInterestMatches] = useState<{ user1: string; user2: string; commonInterests: string[] }[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [isConnected, setIsConnected] = useState(false);
+
+  useEffect(() => {
+    console.log('🔌 Display: Initializing Socket.IO connection...');
+    console.log('📍 Room Code:', roomCode);
+    
+    socket = io({
+      path: '/socket.io',
+    });
+
+    socket.on('connect', () => {
+      console.log('✅ Display: Socket connected! Socket ID:', socket.id);
+      console.log('📤 Display: Emitting joinRoom event as display');
+      setIsConnected(true);
+      socket.emit('joinRoom', { roomCode, playerName: 'Display' });
+    });
+
+    socket.on('connect_error', (error) => {
+      console.error('❌ Display: Socket connection error:', error);
+      setError('Failed to connect to server. Please check your connection.');
+      setIsConnected(false);
+    });
+
+    socket.on('disconnect', (reason) => {
+      console.log('🔌 Display: Socket disconnected:', reason);
+      setIsConnected(false);
+    });
+
+    socket.on('error', (errorMsg: string) => {
+      console.error('❌ Display: Error from server:', errorMsg);
+      setError(errorMsg);
+    });
+
+    socket.on('roomJoined', ({ room: joinedRoom }: { room: Room }) => {
+      console.log('📥 Display: Received roomJoined event:', joinedRoom);
+      setRoom(joinedRoom);
+      setUsers(joinedRoom.users);
+      setError(null);
+    });
+
+    socket.on('playersUpdate', (players: User[]) => {
+      console.log('📥 Display: Received playersUpdate event. Player count:', players.length);
+      setUsers(players);
+    });
+
+    socket.on('gameStarted', () => {
+      console.log('📥 Display: Received gameStarted event');
+      setGameStarted(true);
+    });
+
+    socket.on('nextQuestion', ({ question }: { question: Question }) => {
+      console.log('📥 Display: Received nextQuestion event:', question);
+      setCurrentQuestion(question);
+      setAnsweredCount(0);
+    });
+
+    socket.on('gameEnded', ({ players: finalUsers, interestMatches: matches }: { players: User[]; interestMatches: any[] }) => {
+      console.log('📥 Display: Received gameEnded event');
+      console.log('Final users:', finalUsers);
+      console.log('Interest matches:', matches);
+      setUsers(finalUsers);
+      setGameEnded(true);
+      setInterestMatches(matches);
+    });
+
+    return () => {
+      console.log('🔌 Display: Cleaning up socket connection');
+      socket.disconnect();
+    };
+  }, [roomCode]);
+
+  const startGame = () => {
+    console.log('📤 Display: Emitting startGame event');
+    socket.emit('startGame', { roomCode });
+  };
+
+  const nextQuestion = () => {
+    console.log('📤 Display: Emitting nextQuestion event');
+    socket.emit('nextQuestion', { roomCode });
+  };
+
+  if (!room) {
+    if (error) {
+      return (
+        <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white/10 backdrop-blur-lg rounded-2xl p-8 text-center">
+            <div className="text-6xl mb-4">❌</div>
+            <h1 className="text-3xl font-bold text-white mb-4">Error</h1>
+            <p className="text-purple-200 text-lg mb-6">{error}</p>
+            <button
+              onClick={() => window.location.href = '/'}
+              className="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-8 rounded-xl transition-colors"
+            >
+              Back to Home
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 flex items-center justify-center p-4">
+        <div className="text-center">
+          <div className="text-white text-3xl font-bold mb-4">
+            {isConnected ? 'Connecting to room...' : 'Connecting to server...'}
+          </div>
+          <div className="flex justify-center gap-2">
+            <div className="w-3 h-3 bg-pink-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+            <div className="w-3 h-3 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+            <div className="w-3 h-3 bg-pink-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+          </div>
+          <p className="text-purple-300 mt-6">Room Code: <span className="font-mono font-bold text-white">{roomCode}</span></p>
+        </div>
+      </div>
+    );
+  }
+
+  if (gameEnded) {
+    return (
+      <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 p-8">
+        <div className="max-w-6xl mx-auto">
+          <h1 className="text-6xl font-bold text-white text-center mb-12">Game Over!</h1>
+          
+          <div className="grid md:grid-cols-2 gap-8">
+            <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-8">
+              <h2 className="text-3xl font-bold text-white mb-6">🏆 Leaderboard</h2>
+              <div className="space-y-4">
+                {users.map((user, index) => (
+                  <div key={user.id} className="bg-white/20 rounded-xl p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <div className={`text-3xl font-bold ${index === 0 ? 'text-yellow-300' : index === 1 ? 'text-gray-300' : index === 2 ? 'text-orange-300' : 'text-white'}`}>
+                        #{index + 1}
+                      </div>
+                      <div className="text-white font-semibold text-xl">{user.name}</div>
+                    </div>
+                    <div className="text-pink-300 font-bold text-2xl">{user.score}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-8">
+              <h2 className="text-3xl font-bold text-white mb-6">💫 Interest Matches</h2>
+              {interestMatches.length > 0 ? (
+                <div className="space-y-4">
+                  {interestMatches.map((match, index) => (
+                    <div key={index} className="bg-white/20 rounded-xl p-4">
+                      <div className="text-white font-semibold mb-2">
+                        {match.user1} 💜 {match.user2}
+                      </div>
+                      <div className="text-purple-200 text-sm">
+                        {match.commonInterests.length} shared interest{match.commonInterests.length > 1 ? 's' : ''}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-purple-200 text-center py-8">
+                  No strong matches found yet. Play more rounds!
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!gameStarted) {
+    return (
+      <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 flex flex-col items-center justify-center p-8">
+        <div className="text-center mb-12">
+          <h1 className="text-7xl font-bold text-white mb-4">VibeLink</h1>
+          <div className="text-5xl font-mono font-bold text-pink-300 bg-white/20 backdrop-blur-lg rounded-2xl px-12 py-6 inline-block">
+            {roomCode}
+          </div>
+        </div>
+
+        <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-8 mb-8 max-w-2xl w-full">
+          <h2 className="text-3xl font-bold text-white mb-6 text-center">Players ({users.length})</h2>
+          <div className="grid grid-cols-2 gap-4">
+            {users.map(user => (
+              <div key={user.id} className="bg-white/20 rounded-xl p-4 text-white font-semibold text-lg text-center">
+                {user.name}
+              </div>
+            ))}
+            {users.length === 0 && (
+              <div className="col-span-2 text-purple-200 text-center py-8">
+                Waiting for players to join...
+              </div>
+            )}
+          </div>
+        </div>
+
+        <button
+          onClick={startGame}
+          disabled={users.length === 0}
+          className="bg-linear-to-r from-pink-500 to-purple-500 text-white py-6 px-12 rounded-2xl font-bold text-2xl hover:from-pink-600 hover:to-purple-600 transition-all transform hover:scale-105 shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          Start Game
+        </button>
+
+        <div className="mt-8 text-purple-200 text-center">
+          <p className="text-xl">Players: Join at the URL and enter code <span className="font-bold text-pink-300">{roomCode}</span></p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-linear-to-br from-purple-900 via-purple-700 to-pink-600 p-8">
+      <div className="max-w-6xl mx-auto">
+        <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-12 mb-8">
+          <div className="text-white text-xl mb-6 text-center">
+            Question {(room.currentQuestionIndex || 0) + 1} of {room.questions.length}
+          </div>
+          <h2 className="text-5xl font-bold text-white text-center mb-12">
+            {currentQuestion?.text}
+          </h2>
+          <div className="grid grid-cols-2 gap-6">
+            {currentQuestion?.options.map((option, index) => (
+              <div
+                key={index}
+                className="bg-white/20 rounded-2xl p-8 text-white font-bold text-2xl text-center border-4 border-white/30"
+              >
+                {option}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex justify-between items-center">
+          <div className="bg-white/20 backdrop-blur-lg rounded-xl px-6 py-4 text-white font-semibold text-xl">
+            {answeredCount} / {users.length} answered
+          </div>
+          <button
+            onClick={nextQuestion}
+            className="bg-linear-to-r from-pink-500 to-purple-500 text-white py-4 px-8 rounded-xl font-bold text-xl hover:from-pink-600 hover:to-purple-600 transition-all transform hover:scale-105 shadow-lg"
+          >
+            Next Question →
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
